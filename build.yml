@@ -1,0 +1,63 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Nedjadi-APK.zip'
+      - 'app/src/main/java/**'
+      - 'app/src/main/res/**'
+      - 'app/src/main/AndroidManifest.xml'
+      - 'app/build.gradle'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare project
+        run: |
+          if [ -f Nedjadi-APK.zip ]; then
+            rm -rf build_src && mkdir build_src && unzip -q Nedjadi-APK.zip -d build_src
+            echo "PROJ=build_src" >> "$GITHUB_ENV"
+          else
+            echo "PROJ=." >> "$GITHUB_ENV"
+          fi
+
+      - name: Use latest index.html if provided
+        run: |
+          if [ -f index.html ]; then cp index.html "$PROJ/app/src/main/assets/index.html"; fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build release APK
+        run: gradle -p "$PROJ" assembleRelease -PvCode=${{ github.run_number }} --no-daemon
+
+      - name: Collect APK
+        run: cp "$PROJ/app/build/outputs/apk/release/app-release.apk" Nedjadi.apk
+
+      - name: Publish release
+        uses: ncipollo/release-action@v1
+        with:
+          tag: latest
+          name: "Nedjadi APK (build ${{ github.run_number }})"
+          body: "حمّل Nedjadi.apk ثم ثبّته على الهاتف."
+          artifacts: Nedjadi.apk
+          allowUpdates: true
+          replacesArtifacts: true
+          makeLatest: true
+          token: ${{ secrets.GITHUB_TOKEN }}
