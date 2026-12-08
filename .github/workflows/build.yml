@@ -27,13 +27,45 @@ jobs:
           if [ -f Nedjadi-APK.zip ]; then
             rm -rf build_src && mkdir build_src && unzip -q Nedjadi-APK.zip -d build_src
             echo "PROJ=build_src" >> "$GITHUB_ENV"
+            TARGET_DIR="build_src"
           else
             echo "PROJ=." >> "$GITHUB_ENV"
+            TARGET_DIR="."
+          fi
+
+          cat << 'EOF' > "$TARGET_DIR/build.gradle"
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          EOF
+
+          if [ ! -f "$TARGET_DIR/settings.gradle" ] && [ ! -f "$TARGET_DIR/settings.gradle.kts" ]; then
+            cat << 'EOF' > "$TARGET_DIR/settings.gradle"
+            pluginManagement {
+                repositories {
+                    google()
+                    mavenCentral()
+                    gradlePluginPortal()
+                }
+            }
+            dependencyResolutionManagement {
+                repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                repositories {
+                    google()
+                    mavenCentral()
+                }
+            }
+            rootProject.name = "NedjadiIPTV"
+            include ':app'
+            EOF
           fi
 
       - name: Use latest index.html if provided
         run: |
-          if [ -f index.html ]; then cp index.html "$PROJ/app/src/main/assets/index.html"; fi
+          if [ -f index.html ]; then
+            mkdir -p "$PROJ/app/src/main/assets"
+            cp index.html "$PROJ/app/src/main/assets/index.html"
+          fi
 
       - uses: actions/setup-java@v4
         with:
